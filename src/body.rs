@@ -6,10 +6,8 @@
 // First-person Model, written from scratch on Horizon (none of its code).
 //
 // This module is the mod's logic and its tests: the settings, where the body
-// stands and which parts hide. The hooks are in lib.rs, the game patches in
-// mixins/ (helpers the game calls, which reach this crate as
-// `mod_first_person_body`).
-use std::cell::Cell;
+// stands and which parts hide. The hooks are in lib.rs; since 3.0.0 the mod
+// uses only Horizon's mod API (`render_first_person_body`), no game patches.
 use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
 
 /// The mod's id (its settings folder) and name; the version is in horizon-mod.toml.
@@ -161,7 +159,7 @@ pub fn body_shows(settings: &Settings, upright: bool, gliding: bool, spectator: 
         && (settings.get(o::RIDING) == 1 || !riding)
 }
 
-// The settings the game's patches read: kept as plain numbers so any thread may read them.
+// The settings, kept as plain numbers so any thread may read them.
 static LOADED: AtomicBool = AtomicBool::new(false);
 static VALUES: [AtomicU8; OPTS.len()] = [const { AtomicU8::new(0) }; OPTS.len()];
 /// Whether the body showed in first person when the game last asked.
@@ -194,36 +192,6 @@ pub fn set_shown(shown: bool) {
 /// Whether the body shows in first person (the hand hooks read it).
 pub fn shown() -> bool {
     SHOWN.load(Ordering::Relaxed)
-}
-
-thread_local! {
-    /// Set while the game draws the player's own model in first person: where
-    /// the body stands, and how many vertices the frame held before the model.
-    static ACTIVE: Cell<Option<([f32; 3], usize)>> = const { Cell::new(None) };
-}
-
-/// The own first-person model's drawing starts: `offset` is where the body
-/// stands (from `body_offset`), `start` the vertex count before the model.
-pub fn set_active(offset: [f32; 3], start: usize) {
-    ACTIVE.with(|a| a.set(Some((offset, start))));
-}
-
-/// Whether the own first-person model is being drawn.
-pub fn active() -> bool {
-    ACTIVE.with(Cell::get).is_some()
-}
-
-/// The own model's drawing ends: the offset and start it was drawn with, if
-/// it was the first-person model. Afterwards nothing is active.
-pub fn finish() -> Option<([f32; 3], usize)> {
-    ACTIVE.with(|a| a.take())
-}
-
-/// A vertex of the own model, which the game places relative to the camera,
-/// moved by the body offset: the body stands behind the view, as if drawn
-/// from a camera moved forward by the offset.
-pub fn moved(pos: [f32; 3], offset: [f32; 3]) -> [f32; 3] {
-    [pos[0] + offset[0], pos[1] + offset[1], pos[2] + offset[2]]
 }
 
 /// Whether the model's arms hide (the vanilla hand draws instead).
@@ -306,25 +274,6 @@ mod tests {
         assert!(arms_hidden(&s));
         s.values[o::ARMS] = 1;
         assert!(!arms_hidden(&s));
-    }
-
-    #[test]
-    fn active_is_per_thread_and_finish_ends_it() {
-        assert!(!active());
-        assert_eq!(finish(), None);
-        set_active([0.0, 0.0, -0.25], 7);
-        assert!(active());
-        std::thread::spawn(|| assert!(!active())).join().unwrap();
-        assert_eq!(finish(), Some(([0.0, 0.0, -0.25], 7)));
-        assert!(!active());
-        assert_eq!(finish(), None);
-    }
-
-    #[test]
-    fn vertices_move_by_the_offset() {
-        // Positions are camera-relative: a body 0.25 behind (-Z) moves its vertices 0.25 back.
-        assert_eq!(moved([1.0, 2.0, 3.0], [0.0, 0.0, -0.25]), [1.0, 2.0, 2.75]);
-        assert_eq!(moved([1.0, 2.0, 3.0], [0.0; 3]), [1.0, 2.0, 3.0]);
     }
 
     #[test]

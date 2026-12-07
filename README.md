@@ -41,9 +41,8 @@ settings files aren't read.
 
 ## Install
 
-Made for Horizon **Nightly 2026-11-22 · f1bb66f**.
-It patches the game, so it builds only on that exact Horizon build: if the launcher lists it as
-**Left out**, switch your instance to that Nightly, or wait for the version made for yours.
+Since 3.0.0 it uses only Horizon's mod API (no game patches), first built for **Nightly 2026-12-06 · 11cd443**. It
+carries over to later Nightlies by itself while the API items it uses stay the same.
 
 From GitHub:
 
@@ -60,27 +59,17 @@ To build a local copy: `horizon-launcher native-build <this folder> --instance <
 
 ## Compatibility
 
-Horizon has no hook for drawing your own player in first person, so besides the mod API's hooks this mod patches the
-game's own functions (`[[native.mixin]]` in `horizon-mod.toml`). It works on the Horizon build it is made for; a later
-Horizon that changes these functions needs an update of this mod:
+Since 3.0.0 the mod uses only Horizon's mod API: no game patches. The hooks:
 
-| Patch | Where | What |
-|---|---|---|
-| RETURN | `game/interface/perspective.rs` `own_body_in_view` | the body is drawn in first person too |
-| HEAD + RETURN | `game/interface/perspective.rs` `player_model_geometry` | marks while your own model is drawn; at the end, moves its vertices so the body stands a little behind the camera |
-| HEAD (cancellable) | `game/mobs/mob_blocks.rs` `held_item_geometry`, `head_item_geometry`; `game/interface/perspective.rs` `player_ears_geometry`; `game/interface/player_hooks.rs` `own_layers_geometry` | no items, head items, ears or cosmetics at the camera |
-| RETURN | `game/entities/armor_stands.rs` `player_armor_layers` | with **Helmet in first person: Hidden**, your own first-person body's armour layers that draw only on the head are left out |
+- `render_first_person_body` asks the game to draw your own model in first person, places it a little behind the
+  camera (more when looking down or crouching, with **Lean back looking down**), and leaves out the head, a worn
+  pumpkin or skull, the ears and cosmetics (and, with **Helmet in first person: Hidden**, the helmet). With the
+  vanilla hand, the model's arms and what they hold are left out too.
+- `render_hand` and `render_arm` leave out the vanilla hand with the model's arms.
+- `render_frame_pre`, `register`, `setting_changed` and `client_tick_post` keep the settings and the toggle key.
 
-And the mod API's hooks: `render_player_pre` hides the head (and the arms with the vanilla hand), `render_hand` and
-`render_arm` leave out the vanilla hand with the model's arms, `register`, `setting_changed` and `client_tick_post`
-keep the settings and the toggle key.
-
-Because the game treats your body as "in view" while it shows, two other things follow it, as in third person: your
-body burns with visible flames when you're on fire, and other mods' first-person-only extras around your player are
-left out. Shadows are unchanged.
-
-Everything acts only while your own first-person model is drawn: other players and mobs are untouched. The mod has no
-network, file or process access beyond Horizon's own settings for the mod.
+Everything acts only on your own first-person model: other players and mobs are untouched, and third person is
+unchanged. The mod has no network, file or process access beyond Horizon's own settings for the mod.
 
 ```sh
 cargo test    # settings, the body offset and when the body shows

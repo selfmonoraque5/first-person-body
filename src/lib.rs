@@ -1,11 +1,11 @@
-//! First Person Body on Horizon's mod API. The game patches in `src/mixins/`
-//! (see horizon-mod.toml) draw the own model in first person, move it back
-//! from the camera and leave out what would sit at the camera; the hooks here
-//! keep the settings and the toggle key, hide the head (and the arms with the
-//! vanilla hand) and leave out the vanilla hand with the model's arms.
+//! First Person Body on Horizon's mod API: in first person the game draws the
+//! player's own model when `render_first_person_body` asks for it. The hooks
+//! here keep the settings and the toggle key, place the body behind the view,
+//! leave out the head and what is worn on it (and the arms with the vanilla
+//! hand), and leave out the vanilla hand with the model's arms. No game patches.
 use mod_api::{
-    self, ClientHost, ClientTickPostEvent, Flow, Hooks, HumanoidPart, KeyRegistration, Registrar,
-    RegistrationContext, RenderArmEvent, RenderHandEvent, RenderPlayerPreEvent,
+    self, ClientHost, ClientTickPostEvent, FirstPersonBodyLayer, Flow, Hooks, HumanoidPart, KeyRegistration, Pose,
+    Registrar, RegistrationContext, RenderArmEvent, RenderFirstPersonBodyEvent, RenderFramePreEvent, RenderHandEvent,
     SettingChangedEvent, SettingSpec, Text,
 };
 
@@ -58,18 +58,42 @@ impl Hooks for FirstPersonBody {
         body::set_settings(settings);
     }
 
-    /// The own model in first person: no head (the camera is inside it), and no
-    /// arms when the vanilla hand draws instead.
-    fn render_player_pre(&self, _: &dyn ClientHost, event: &mut RenderPlayerPreEvent<'_>) -> Flow {
-        if !event.who.local || !body::active() {
-            return Flow::Continue;
+    /// A new frame: the body shows only if the game asks again below.
+    fn render_frame_pre(&self, _: &mut dyn ClientHost, _: &mut RenderFramePreEvent) {
+        body::set_shown(false);
+    }
+
+    /// In first person: the own model, behind the view, without the head and
+    /// what would sit at the camera, and without the arms and what the hands
+    /// hold when the vanilla hand draws instead.
+    fn render_first_person_body(&self, _: &dyn ClientHost, event: &mut RenderFirstPersonBodyEvent<'_>) {
+        let settings = body::current();
+        let pose = event.player.living.map(|l| l.pose);
+        let upright = matches!(pose, Some(Pose::Standing | Pose::Crouching));
+        let gliding = matches!(pose, Some(Pose::FallFlying));
+        // Spectators and the dead aren't asked.
+        if !body::body_shows(&settings, upright, gliding, false, event.riding) {
+            return;
         }
-        event.hidden.hide(HumanoidPart::Head);
-        if body::arms_hidden(&body::current()) {
-            event.hidden.hide(HumanoidPart::RightArm);
-            event.hidden.hide(HumanoidPart::LeftArm);
+        let body = &mut *event.body;
+        body.show = true;
+        let crouching = matches!(pose, Some(Pose::Crouching));
+        body.offset = body::body_offset(&settings, event.player.yaw, event.player.pitch, crouching);
+        body.hidden.hide(HumanoidPart::Head);
+        // A pumpkin or skull, the ears and cosmetics would sit at the camera.
+        body.hide_layer(FirstPersonBodyLayer::HeadItem);
+        body.hide_layer(FirstPersonBodyLayer::Ears);
+        body.hide_layer(FirstPersonBodyLayer::Cosmetics);
+        if body::helmet_hidden(&settings) {
+            body.hide_layer(FirstPersonBodyLayer::Helmet);
         }
-        Flow::Continue
+        if body::arms_hidden(&settings) {
+            // The vanilla hand already shows the arm and the held items.
+            body.hidden.hide(HumanoidPart::RightArm);
+            body.hidden.hide(HumanoidPart::LeftArm);
+            body.hide_layer(FirstPersonBodyLayer::HeldItems);
+        }
+        body::set_shown(true);
     }
 
     /// With the model's arms, the vanilla first-person hand isn't drawn: the
