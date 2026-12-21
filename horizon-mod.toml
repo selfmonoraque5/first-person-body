@@ -1,6 +1,6 @@
 id = "first_person_body"
 name = "First Person Body"
-version = "3.0.0"
+version = "3.0.1"
 description = "See your own body in first person: look down to see your legs and feet."
 authors = ["selfmonoraque5"]
 license = "MIT"
@@ -14,5 +14,5 @@ capabilities = ["registries"]
 
 [native]
 game = "26.3"
-horizon = "11cd4438f756aa5ed1fb90802dfde0cf7a9e38be"
+horizon = "c666da0ce8ba97d5542e9d321d40f9df10455e29"
 mixins = "e59da9094f0c2fdda6c627fe9eff22dec6a906f0"

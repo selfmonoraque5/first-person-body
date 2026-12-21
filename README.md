@@ -41,8 +41,9 @@ settings files aren't read.
 
 ## Install
 
-Since 3.0.0 it uses only Horizon's mod API (no game patches), first built for **Nightly 2026-12-06 · 11cd443**. It
-carries over to later Nightlies by itself while the API items it uses stay the same.
+Since 3.0.0 it uses only Horizon's mod API (no game patches), first built for **Nightly 2026-12-06 · 11cd443**. 3.0.1 is built
+for **Nightly 2026-12-20 · c666da0**. It carries over to later Nightlies by itself while the API items it uses stay the
+same.
 
 From GitHub:
 
